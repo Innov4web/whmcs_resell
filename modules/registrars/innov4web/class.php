@@ -17,6 +17,7 @@ class ApiClient
         //Login and get Bearer token
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, self::API_URL . 'login');
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array('Accept: application/json'));
         curl_setopt($ch, CURLOPT_POST, 1);
         curl_setopt($ch, CURLOPT_POSTFIELDS,
             http_build_query(
@@ -35,17 +36,27 @@ class ApiClient
 
 
         $auth = json_decode($response, true);
-        $authstatus = $auth['status'];
 
         // Auth error
-        if(!$authstatus == '200'){
-            throw new \Exception('Auth error');
+        if ((int) ($auth['status'] ?? 0) !== 200 || empty($auth['data']['token'])) {
+            throw new \Exception('Auth error: ' . ($auth['message'] ?? 'invalid response from API'));
         }
 
         unset($data['username']);
         unset($data['password']);
 
         $token = $auth['data']['token'];
+
+        try {
+            return $this->request($action, $method, $data, $token);
+        } finally {
+            $this->logout($token);
+        }
+    }
+
+
+    protected function request($action, $method, $data, $token)
+    {
         $domain = $data['domain'];
 
         // Exec api request
@@ -100,21 +111,6 @@ class ApiClient
             throw new \Exception("Error : $respmessage");
         }
 
-
-
-        //Delete current autorization token
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, self::API_URL . 'logout');
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: application/json', 'Authorization: Bearer ' . $token, 'Accept: application/json'));
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        $logout = curl_exec($ch);
-        if (curl_errno($ch)) {
-            throw new \Exception('Connection Error: ' . curl_errno($ch) . ' - ' . curl_error($ch));
-        }
-        curl_close($ch);
-
-
-
         $this->results = $this->processResponse($response);
 
         logModuleCall(
@@ -130,6 +126,21 @@ class ApiClient
         }
 
         return $this->results;
+    }
+
+
+    // Revoke the bearer token; failures here must not mask the result of the actual request.
+    protected function logout($token)
+    {
+        $ch = curl_init();
+        curl_setopt($ch, CURLOPT_URL, self::API_URL . 'logout');
+        curl_setopt($ch, CURLOPT_POST, 1);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, '');
+        curl_setopt($ch, CURLOPT_HTTPHEADER, array('Authorization: Bearer ' . $token, 'Accept: application/json'));
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_exec($ch);
+        curl_close($ch);
     }
 
 
