@@ -111,8 +111,8 @@ function innov4web_RegisterDomain($params)
         'countrycode' => $params['countrycode'],
         'email' => $params['email'],
         'phonenumber' => $params['phonenumber'],
-        //'vatnumber' => $params['tax_id'], //You can change this field acording you whmcs configuration ex $params["additionalfields"]["nif"]
-        'vatnumber' => 999999999,
+        //'vatnumber' => $params['tax_id'] / 'vatnumber' => 999999999, //You can change this field acording you whmcs configuration ex $params["additionalfields"]["nif"]
+        'vatnumber' => $params['tax_id']
         'nameserver1' => $params['ns1'],
         'nameserver2' => $params['ns2'],
         'method' => 'POST',
